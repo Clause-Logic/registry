@@ -1,6 +1,46 @@
-# Source repos to index. Each entry's GitHub release assets
-# (`.whl`, `.tar.gz`) are surfaced through the PEP 503 simple
-# index at `/pypi/simple/`.
+# Mirror PyPI history for these packages so historical versions are
+# resolvable through the registry too — the index links straight to
+# PyPI's wheel URLs (no re-hosting). GH-release-sourced versions
+# from the ``[[pypi]]`` repos below win on filename conflicts.
+mirror = [
+  "exoclaw",
+  "exoclaw-channel-cli",
+  "exoclaw-channel-codemod",
+  "exoclaw-channel-discord",
+  "exoclaw-channel-email",
+  "exoclaw-channel-heartbeat",
+  "exoclaw-channel-matrix",
+  "exoclaw-channel-pipe",
+  "exoclaw-channel-slack",
+  "exoclaw-channel-telegram",
+  "exoclaw-channel-whatsapp",
+  "exoclaw-conversation",
+  "exoclaw-executor-dbos",
+  "exoclaw-firmware",
+  "exoclaw-github",
+  "exoclaw-loop-detection",
+  "exoclaw-nanobot",
+  "exoclaw-nanobot-compat",
+  "exoclaw-openrouter-search",
+  "exoclaw-provider-litellm",
+  "exoclaw-provider-openai",
+  "exoclaw-screen",
+  "exoclaw-subagent",
+  "exoclaw-tools-batch",
+  "exoclaw-tools-cron",
+  "exoclaw-tools-llm-call",
+  "exoclaw-tools-mcp",
+  "exoclaw-tools-message",
+  "exoclaw-tools-spawn",
+  "exoclaw-tools-voice",
+  "exoclaw-tools-web",
+  "exoclaw-tools-workspace",
+  "exoclaw-turn",
+  "exoclaw-turn-budget",
+]
+
+# Source repos whose GitHub release assets (`.whl`, `.tar.gz`) are
+# surfaced through the PEP 503 simple index at `/pypi/simple/`.
 
 [[pypi]]
 repo = "Clause-Logic/exoclaw"

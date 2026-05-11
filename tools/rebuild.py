@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
-"""Build a PEP 503 simple index from GitHub release assets.
+"""Build a PEP 503 simple index from GitHub release assets + PyPI history.
 
-Reads ``manifest.toml`` for the list of source repos and writes the
-index to ``./build/pypi/simple/``. Each project page links directly
-to GitHub release asset download URLs — wheels are not rehosted.
+Reads ``manifest.toml`` and emits ``./build/pypi/simple/``. Two sources:
 
-Shells out to ``gh`` to list releases, so the environment must have
-``GH_TOKEN`` (or ``GITHUB_TOKEN``) set; that's the default in GitHub
-Actions. Any failed API call aborts the run so a partial index is
-never published.
+1. ``[[pypi]]`` entries name source repos — every ``.whl`` / ``.tar.gz``
+   attached to a GitHub release of that repo is indexed, pointing at
+   the release asset's ``browser_download_url``.
+2. ``mirror = [...]`` names packages whose PyPI history should also
+   appear in the index — PyPI's JSON API is queried and every file
+   from every release is indexed, pointing at PyPI's stable wheel
+   URL with a ``#sha256=`` fragment so clients verify integrity.
+
+When the same filename appears in both sources, the GH release URL
+wins (it's under our control).
+
+Shells out to ``gh`` for the GH API; uses urllib for PyPI. Any
+failure in the GH path aborts the run; missing PyPI packages
+(404) are skipped with a warning so the index still publishes.
 """
 
 from __future__ import annotations
@@ -18,6 +26,8 @@ import re
 import subprocess
 import sys
 import tomllib
+import urllib.error
+import urllib.request
 from html import escape
 from pathlib import Path
 
@@ -54,7 +64,7 @@ def gh_releases(repo: str) -> list[dict[str, object]]:
     return json.loads(out)
 
 
-def collect_assets(repo: str) -> list[dict[str, str]]:
+def collect_gh_assets(repo: str) -> list[dict[str, str]]:
     assets: list[dict[str, str]] = []
     for release in gh_releases(repo):
         for a in release.get("assets", []):
@@ -62,6 +72,29 @@ def collect_assets(repo: str) -> list[dict[str, str]]:
             if name.endswith((".whl", ".tar.gz")):
                 assets.append({"filename": name, "url": a["browser_download_url"]})
     return assets
+
+
+def collect_pypi_files(package: str) -> list[dict[str, str]]:
+    """Return every wheel/sdist for `package` from PyPI's JSON API."""
+    url = f"https://pypi.org/pypi/{package}/json"
+    try:
+        with urllib.request.urlopen(url, timeout=15) as resp:
+            data = json.load(resp)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            print(f"    ! {package} not on PyPI yet — skipping mirror", file=sys.stderr)
+            return []
+        raise
+
+    files: list[dict[str, str]] = []
+    for version_files in data.get("releases", {}).values():
+        for f in version_files:
+            if f.get("packagetype") not in ("bdist_wheel", "sdist"):
+                continue
+            sha256 = (f.get("digests") or {}).get("sha256", "")
+            file_url = f["url"] + (f"#sha256={sha256}" if sha256 else "")
+            files.append({"filename": f["filename"], "url": file_url})
+    return files
 
 
 def write_html(path: Path, body: str, title: str) -> None:
@@ -76,17 +109,31 @@ def write_html(path: Path, body: str, title: str) -> None:
 
 def render_index() -> None:
     manifest = tomllib.loads(MANIFEST.read_text())
-    projects: dict[str, list[dict[str, str]]] = {}
 
+    # projects[normalized_name] is a dict keyed by filename so we
+    # dedupe across sources. GH releases are processed first so they
+    # win on filename conflicts with PyPI mirror entries.
+    projects: dict[str, dict[str, dict[str, str]]] = {}
+
+    def add(asset: dict[str, str]) -> None:
+        proj = project_name(asset["filename"])
+        if not proj:
+            print(f"    ! cannot parse project name from {asset['filename']}", file=sys.stderr)
+            return
+        projects.setdefault(normalize(proj), {}).setdefault(asset["filename"], asset)
+
+    print("GitHub release sources:", file=sys.stderr)
     for source in manifest.get("pypi", []):
         repo = source["repo"]
         print(f"  • {repo}", file=sys.stderr)
-        for asset in collect_assets(repo):
-            proj = project_name(asset["filename"])
-            if not proj:
-                print(f"    ! cannot parse project name from {asset['filename']}", file=sys.stderr)
-                continue
-            projects.setdefault(normalize(proj), []).append(asset)
+        for asset in collect_gh_assets(repo):
+            add(asset)
+
+    print("\nPyPI mirror sources:", file=sys.stderr)
+    for package in manifest.get("mirror", []):
+        print(f"  • {package}", file=sys.stderr)
+        for asset in collect_pypi_files(package):
+            add(asset)
 
     SIMPLE.mkdir(parents=True, exist_ok=True)
 
@@ -98,11 +145,15 @@ def render_index() -> None:
     for name, files in projects.items():
         body = "\n".join(
             f'  <a href="{escape(f["url"])}">{escape(f["filename"])}</a><br>'
-            for f in sorted(files, key=lambda x: x["filename"])
+            for f in sorted(files.values(), key=lambda x: x["filename"])
         )
         write_html(SIMPLE / name / "index.html", body, name)
 
-    print(f"\nWrote {len(projects)} projects to {SIMPLE}", file=sys.stderr)
+    total_files = sum(len(f) for f in projects.values())
+    print(
+        f"\nWrote {len(projects)} projects, {total_files} files to {SIMPLE}",
+        file=sys.stderr,
+    )
 
 
 if __name__ == "__main__":
