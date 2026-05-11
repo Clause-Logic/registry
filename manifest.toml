@@ -1,0 +1,9 @@
+# Source repos to index. Each entry's GitHub release assets
+# (`.whl`, `.tar.gz`) are surfaced through the PEP 503 simple
+# index at `/pypi/simple/`.
+
+[[pypi]]
+repo = "Clause-Logic/exoclaw"
+
+[[pypi]]
+repo = "Clause-Logic/exoclaw-plugins"

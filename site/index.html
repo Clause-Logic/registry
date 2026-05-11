@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clause-Logic registry</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: ui-sans-serif, system-ui, sans-serif; max-width: 720px; margin: 4rem auto; padding: 0 1.5rem; line-height: 1.55; color: #1a1a1a; }
+  h1 { font-size: 1.8rem; margin: 0 0 0.5rem 0; }
+  h2 { font-size: 1.15rem; margin-top: 2.5rem; }
+  code, pre { background: #f4f4f4; border-radius: 4px; font-family: ui-monospace, monospace; }
+  code { padding: 0.1em 0.3em; }
+  pre { padding: 0.9rem 1rem; overflow-x: auto; font-size: 0.9rem; }
+  a { color: #0858a0; }
+  .meta { margin-top: 3rem; font-size: 0.85rem; color: #666; }
+</style>
+</head>
+<body>
+<h1>Clause-Logic registry</h1>
+<p>A PEP 503 Python package index for <a href="https://github.com/Clause-Logic">Clause-Logic</a> projects. Wheels are served from GitHub release assets; this site is just pointer HTML.</p>
+
+<h2>Use it with uv</h2>
+<pre>[[tool.uv.index]]
+name = "clause-logic"
+url = "https://clause-logic.github.io/registry/pypi/simple/"
+
+[tool.uv.sources]
+exoclaw-channel-slack = { index = "clause-logic" }</pre>
+
+<h2>Index</h2>
+<ul>
+  <li><a href="pypi/simple/">PyPI (PEP 503 simple index)</a></li>
+</ul>
+
+<p class="meta">Generated from <a href="https://github.com/Clause-Logic/registry">Clause-Logic/registry</a>.</p>
+</body>
+</html>
